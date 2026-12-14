@@ -6,7 +6,7 @@ import { THEMES, api, applyTheme, friendly } from "@/lib/client";
 import Countdown from "./Countdown";
 import RevealList from "./RevealList";
 
-type Member = { id: string; name: string; code: string; is_admin: boolean; logged_in: boolean; spun: boolean; last_seen_at: string | null };
+type Member = { id: string; name: string; code: string; is_admin: boolean; logged_in: boolean; device_locked: boolean; spun: boolean; last_seen_at: string | null };
 type AdminState = {
   status: "setup" | "drawn" | "revealed";
   reveal_at: string | null;
@@ -107,6 +107,7 @@ export default function AdminApp() {
   const [budget, setBudget] = useState("");
   const [groupName, setGroupName] = useState("");
   const [origin, setOrigin] = useState("");
+  const [delText, setDelText] = useState("");
 
   const load = useCallback(async () => {
     const r = await api<AdminState>("/api/admin");
@@ -273,6 +274,7 @@ export default function AdminApp() {
                 <div className="mt-1 flex flex-wrap gap-1">
                   <span className="font-mono text-sm tracking-widest text-[var(--muted)]">{m.code}</span>
                   <span className={`chip ${m.logged_in ? "chip-on" : ""}`}>{m.logged_in ? "Joined" : "Not joined"}</span>
+                  {m.device_locked && <span className="chip">📱 Phone linked</span>}
                   {!setup && <span className={`chip ${m.spun ? "chip-on" : ""}`}>{m.spun ? "Seen name ✓" : "Not spun"}</span>}
                 </div>
               </div>
@@ -280,6 +282,19 @@ export default function AdminApp() {
               <a className="btn btn-ghost !px-3 !py-1.5 text-xs" href={`https://wa.me/?text=${encodeURIComponent(waText(m))}`} target="_blank" rel="noopener noreferrer">
                 WhatsApp
               </a>
+              {m.device_locked && (
+                <button
+                  type="button"
+                  className="btn btn-ghost !px-3 !py-1.5 text-xs"
+                  disabled={busy}
+                  onClick={() =>
+                    window.confirm(`Reset ${m.name}'s phone? Their code will work on a new phone, and the old phone is logged out.`) &&
+                    act({ action: "reset_device", id: m.id }, `${m.name}'s code can now be used on a new phone.`)
+                  }
+                >
+                  Reset phone
+                </button>
+              )}
               {setup && !m.is_admin && (
                 <button
                   type="button"
@@ -294,6 +309,20 @@ export default function AdminApp() {
             </li>
           ))}
         </ul>
+        <p className="mt-3 text-xs text-[var(--muted)]">Each code works on one phone only: the first phone that uses it.</p>
+        {state.members.some((m) => m.device_locked) && (
+          <button
+            type="button"
+            className="btn btn-ghost mt-3 w-full text-sm"
+            disabled={busy}
+            onClick={() =>
+              window.confirm("Reset all phones? Every code can then be used on a new phone, and everyone is logged out.") &&
+              act({ action: "reset_all_devices" }, "All phones reset. Codes can be used on new phones.")
+            }
+          >
+            📱 Reset all phones
+          </button>
+        )}
       </section>
 
       {/* Exclusions */}
@@ -475,6 +504,32 @@ export default function AdminApp() {
         <button type="button" className="btn btn-ghost mt-3 w-full" disabled={busy} onClick={() => act({ action: "settings", group_name: groupName, budget }, "Saved.")}>
           Save
         </button>
+      </section>
+
+      {/* Danger zone */}
+      <section className="card border-[var(--festive-2)]/50 p-5">
+        <p className="label mb-1">Danger zone</p>
+        <h2 className="font-display mb-2 text-2xl">Delete group</h2>
+        <p className="mb-3 text-sm text-[var(--muted)]">
+          Removes everyone, all codes, the draw, keep-apart pairs, messages and phone links, and resets the settings. You stay the admin with
+          the same PIN and get a new player code. Type DELETE to confirm.
+        </p>
+        <form
+          className="flex gap-2"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (delText !== "DELETE") return;
+            if (await act({ action: "delete_group", confirm: delText }, "Group deleted. Add people to start a new one.")) {
+              setDelText("");
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }
+          }}
+        >
+          <input className="input" placeholder="Type DELETE" value={delText} onChange={(e) => setDelText(e.target.value)} autoCapitalize="characters" />
+          <button className="btn btn-danger shrink-0" disabled={busy || delText !== "DELETE"}>
+            Delete group
+          </button>
+        </form>
       </section>
     </div>
   );
