@@ -33,7 +33,10 @@ export default function SlotReel({
     done.current = onDone;
   }, [onDone]);
 
-  const pool = useMemo(() => (names.length ? names : ["🎁"]), [names]);
+  // Key on the names themselves, not the array object, so a background
+  // refresh of the same list never restarts the reel.
+  const namesKey = names.join("\u0000");
+  const pool = useMemo(() => (namesKey ? namesKey.split("\u0000") : ["🎁"]), [namesKey]);
 
   const strip = useMemo(() => {
     if (!result) return [pool[pool.length - 1], ...pool, ...pool].slice(0, Math.max(3, pool.length + 2));

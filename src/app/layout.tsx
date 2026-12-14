@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Fraunces, Plus_Jakarta_Sans } from "next/font/google";
 import Decor from "@/components/Decor";
+import Music from "@/components/Music";
 import "./globals.css";
 
 const fraunces = Fraunces({ variable: "--font-fraunces", subsets: ["latin"], axes: ["SOFT", "opsz"] });
@@ -37,6 +38,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body>
         <Decor />
         <main className="relative z-10 px-4 pt-[env(safe-area-inset-top)]">{children}</main>
+        <div className="fixed bottom-[calc(env(safe-area-inset-bottom)+1rem)] right-4 z-30">
+          <Music />
+        </div>
       </body>
     </html>
   );

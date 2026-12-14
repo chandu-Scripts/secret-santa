@@ -415,3 +415,11 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* floating music toggle, stays on every page */
+.music-toggle {
+  background: color-mix(in oklab, var(--bg-2) 75%, transparent);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
+}

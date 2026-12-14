@@ -1,14 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import confetti from "canvas-confetti";
 import { api, applyTheme, friendly } from "@/lib/client";
+import { reelResult, showGiftCard, type LocalSpin } from "@/lib/player";
 import SlotReel from "./SlotReel";
 import Countdown from "./Countdown";
 import Messages from "./Messages";
 import RevealList from "./RevealList";
-import Music from "./Music";
 
 type MemberState = {
   me: string;
@@ -126,13 +126,23 @@ export default function PlayerApp() {
   const [state, setState] = useState<MemberState | null>(null);
   const [loading, setLoading] = useState(true);
   const [loggedOut, setLoggedOut] = useState(false);
-  const [spinResult, setSpinResult] = useState<string | null>(null);
+  const [localSpin, setLocalSpin] = useState<LocalSpin | null>(null);
   const [revealed, setRevealed] = useState(false);
   const [err, setErr] = useState("");
+  const meRef = useRef<string | null>(null);
+
+  // Forget everything about the previous person (spin, reveal, errors).
+  const resetMember = useCallback(() => {
+    meRef.current = null;
+    setLocalSpin(null);
+    setRevealed(false);
+    setErr("");
+  }, []);
 
   const load = useCallback(async () => {
     const r = await api<MemberState>("/api/me");
     if (r.status === 401) {
+      resetMember();
       setLoggedOut(true);
       setState(null);
       const p = await api<PublicInfo>("/api/public");
@@ -141,6 +151,8 @@ export default function PlayerApp() {
         applyTheme(p.data.theme);
       }
     } else if (r.ok) {
+      if (meRef.current !== r.data.me) resetMember();
+      meRef.current = r.data.me;
       setLoggedOut(false);
       setState(r.data);
       applyTheme(r.data.theme);
@@ -148,7 +160,7 @@ export default function PlayerApp() {
       setErr(friendly(r.data.error));
     }
     setLoading(false);
-  }, []);
+  }, [resetMember]);
 
   useEffect(() => {
     const first = window.setTimeout(load, 0);
@@ -164,9 +176,10 @@ export default function PlayerApp() {
 
   const spin = async () => {
     setErr("");
+    const owner = state?.me;
     const r = await api<{ giftee: string }>("/api/spin", {});
     if (!r.ok) return setErr(friendly(r.data.error));
-    setSpinResult(r.data.giftee);
+    if (owner) setLocalSpin({ owner, giftee: r.data.giftee });
   };
 
   const onSpinDone = useCallback(() => {
@@ -177,6 +190,7 @@ export default function PlayerApp() {
 
   const logout = async () => {
     await api("/api/logout", {});
+    resetMember();
     setState(null);
     setLoggedOut(true);
     load();
@@ -195,13 +209,20 @@ export default function PlayerApp() {
   if (loggedOut || !state) {
     return (
       <>
-        <Login info={info} onLogin={load} />
+        <Login
+          info={info}
+          onLogin={() => {
+            resetMember();
+            load();
+          }}
+        />
         {err && <p className="text-center text-sm text-[var(--festive-2)]">{err}</p>}
       </>
     );
   }
 
-  const showGift = state.spun && state.giftee && (!spinResult || revealed);
+  const spinResult = reelResult(state.me, localSpin);
+  const showGift = showGiftCard(state, localSpin, revealed);
 
   return (
     <div className="mx-auto max-w-md space-y-5 pb-28">
@@ -211,7 +232,6 @@ export default function PlayerApp() {
           <h1 className="font-display truncate text-2xl">Hi {state.me} 👋</h1>
         </div>
         <div className="flex shrink-0 gap-2">
-          <Music />
           <button type="button" className="btn btn-ghost !px-3 !py-2 text-sm" onClick={logout}>
             Log out
           </button>
