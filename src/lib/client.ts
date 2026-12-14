@@ -40,6 +40,10 @@ const MESSAGES: Record<string, string> = {
   server_not_configured: "The server isn't configured yet (missing Supabase settings).",
   database_unreachable: "Can't reach the database right now. Try again in a minute.",
   bad_date: "That date doesn't look right.",
+  code_in_use: "This code is already in use on another phone. Ask the admin to reset it.",
+  bad_device: "Couldn't recognise this phone. Reload the page and try again.",
+  confirm_delete: "Type DELETE to confirm.",
+  not_found: "That person isn't on the list any more.",
 };
 
 export function friendly(error: string | undefined, fallback = "Something went wrong. Try again.") {
