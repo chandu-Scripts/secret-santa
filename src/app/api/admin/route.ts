@@ -85,19 +85,6 @@ export async function POST(req: NextRequest) {
       case "reveal_all":
         await rpc("ss_admin_reveal_all", { p_token });
         break;
-      case "reset_device": {
-        const id = uuid(body.id);
-        if (!id) return json({ error: "bad_request" }, 400);
-        await rpc("ss_admin_reset_device", { p_token, p_id: id });
-        break;
-      }
-      case "reset_all_devices":
-        await rpc("ss_admin_reset_all_devices", { p_token });
-        break;
-      case "delete_group":
-        if (str(body.confirm, 20) !== "DELETE") return json({ error: "confirm_delete" }, 400);
-        await rpc("ss_admin_delete_group", { p_token, p_confirm: "DELETE" });
-        break;
       case "settings": {
         const patch: Record<string, unknown> = {};
         if (typeof body.theme === "string") patch.theme = body.theme;

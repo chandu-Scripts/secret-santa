@@ -3,16 +3,6 @@ import { RpcError } from "./supabase";
 
 export const MEMBER_COOKIE = "ss_member";
 export const ADMIN_COOKIE = "ss_admin";
-export const DEVICE_COOKIE = "ss_device";
-
-/** This phone's random id (kept in an httpOnly cookie, never shown). */
-export function deviceId(req: NextRequest): { id: string; isNew: boolean } {
-  const v = req.cookies.get(DEVICE_COOKIE)?.value ?? "";
-  if (/^[A-Za-z0-9_-]{43}$/.test(v)) return { id: v, isNew: false };
-  const bytes = new Uint8Array(32);
-  crypto.getRandomValues(bytes);
-  return { id: Buffer.from(bytes).toString("base64url"), isNew: true };
-}
 
 export function json(data: unknown, status = 200) {
   return NextResponse.json(data, { status, headers: { "Cache-Control": "no-store" } });

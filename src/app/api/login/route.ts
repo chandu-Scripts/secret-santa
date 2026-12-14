@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { DEVICE_COOKIE, MEMBER_COOKIE, deviceId, errorResponse, json, rateLimited, readJson, sameOrigin, setSessionCookie, str } from "@/lib/http";
+import { MEMBER_COOKIE, errorResponse, json, rateLimited, readJson, sameOrigin, setSessionCookie, str } from "@/lib/http";
 import { rpc } from "@/lib/supabase";
 
 export async function POST(req: NextRequest) {
@@ -8,17 +8,11 @@ export async function POST(req: NextRequest) {
   const body = await readJson(req);
   const code = str(body.code, 20).toUpperCase().replace(/[^A-Z0-9]/g, "");
   if (code.length !== 6) return json({ error: "bad_code" }, 400);
-  const device = deviceId(req);
   try {
-    const r = await rpc<{ ok: boolean; token?: string; name?: string; error?: string }>("ss_member_login", {
-      p_code: code,
-      p_device: device.id,
-    });
-    const status = r.error === "too_many_attempts" ? 429 : r.error === "code_in_use" ? 409 : 400;
-    const res = !r.ok || !r.token ? json({ error: r.error ?? "bad_code" }, status) : json({ ok: true, name: r.name });
-    // the phone keeps its id after logout, so the same code works here again
-    if (device.isNew) setSessionCookie(res, DEVICE_COOKIE, device.id, 400);
-    if (r.ok && r.token) setSessionCookie(res, MEMBER_COOKIE, r.token, 180);
+    const r = await rpc<{ ok: boolean; token?: string; name?: string; error?: string }>("ss_member_login", { p_code: code });
+    if (!r.ok || !r.token) return json({ error: r.error ?? "bad_code" }, r.error === "too_many_attempts" ? 429 : 400);
+    const res = json({ ok: true, name: r.name });
+    setSessionCookie(res, MEMBER_COOKIE, r.token, 180);
     return res;
   } catch (e) {
     return errorResponse(e);
