@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { MusicController, type Sound, type Store } from "@/lib/music";
 
 // "Jingle Bells" (public domain), played with the Web Audio API so no audio file is needed.
 // [note, beats]; 0 = rest
@@ -20,121 +21,133 @@ const VERSE: [string | 0, number][] = [
 
 const KEY = "ss-music"; // "off" only when the person turned it off on this device
 
-type Player = { ctx: AudioContext; master: GainNode; timer: number | null; stopped: boolean };
-
-function startPlayer(existing: AudioContext | null): Player {
-  const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-  const ctx = existing ?? new AC();
-  void ctx.resume(); // must run inside a tap or key press, phones block sound before that
-  const master = ctx.createGain();
-  master.gain.value = 0.08;
-  master.connect(ctx.destination);
-  const player: Player = { ctx, master, timer: null, stopped: false };
+/** Plays the tune with Web Audio. stop() really silences everything. */
+function createSound(): Sound {
+  let ctx: AudioContext | null = null;
+  let master: GainNode | null = null;
+  let timer: number | null = null;
+  let oscillators: OscillatorNode[] = [];
+  let generation = 0;
   const beat = 0.32;
 
-  const bell = (freq: number, start: number, dur: number) => {
-    for (const [mult, gain] of [[1, 1], [2, 0.35], [3.01, 0.12]] as const) {
-      const o = ctx.createOscillator();
-      const g = ctx.createGain();
-      o.type = mult === 1 ? "triangle" : "sine";
-      o.frequency.value = freq * mult;
-      g.gain.setValueAtTime(0, start);
-      g.gain.linearRampToValueAtTime(gain, start + 0.01);
-      g.gain.exponentialRampToValueAtTime(0.0001, start + Math.max(0.25, dur * 1.4));
-      o.connect(g).connect(master);
-      o.start(start);
-      o.stop(start + Math.max(0.3, dur * 1.5));
-    }
+  const play = () => {
+    const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!ctx) ctx = new AC();
+    const c = ctx;
+    void c.resume(); // inside a tap, so phones allow it
+    master?.disconnect();
+    master = c.createGain();
+    master.gain.value = 0.08;
+    master.connect(c.destination);
+    const out = master;
+    const gen = ++generation;
+
+    const bell = (freq: number, start: number, dur: number) => {
+      for (const [mult, gain] of [[1, 1], [2, 0.35], [3.01, 0.12]] as const) {
+        const o = c.createOscillator();
+        const g = c.createGain();
+        o.type = mult === 1 ? "triangle" : "sine";
+        o.frequency.value = freq * mult;
+        g.gain.setValueAtTime(0, start);
+        g.gain.linearRampToValueAtTime(gain, start + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, start + Math.max(0.25, dur * 1.4));
+        o.connect(g).connect(out);
+        o.start(start);
+        o.stop(start + Math.max(0.3, dur * 1.5));
+        oscillators.push(o);
+        o.onended = () => {
+          oscillators = oscillators.filter((x) => x !== o);
+        };
+      }
+    };
+
+    const playLoop = () => {
+      if (gen !== generation) return;
+      let t = c.currentTime + 0.05;
+      for (const [note, beats] of VERSE) {
+        const dur = beats * beat;
+        if (note) bell(N[note], t, dur);
+        t += dur;
+      }
+      timer = window.setTimeout(playLoop, (t - c.currentTime) * 1000);
+    };
+    playLoop();
   };
 
-  const playLoop = () => {
-    if (player.stopped) return;
-    let t = ctx.currentTime + 0.05;
-    for (const [note, beats] of VERSE) {
-      const dur = beats * beat;
-      if (note) bell(N[note], t, dur);
-      t += dur;
+  const stop = () => {
+    generation++; // any pending loop sees this and stops
+    if (timer) window.clearTimeout(timer);
+    timer = null;
+    for (const o of oscillators) {
+      try {
+        o.stop();
+      } catch {}
     }
-    player.timer = window.setTimeout(playLoop, (t - ctx.currentTime) * 1000);
+    oscillators = [];
+    master?.disconnect();
+    master = null;
+    if (ctx && ctx.state === "running") void ctx.suspend();
   };
-  playLoop();
-  return player;
+
+  return { play, stop };
 }
 
-function stopPlayer(p: Player) {
-  p.stopped = true;
-  if (p.timer) window.clearTimeout(p.timer);
-  p.master.gain.setTargetAtTime(0, p.ctx.currentTime, 0.05);
-  window.setTimeout(() => p.master.disconnect(), 300);
-}
+const store: Store = {
+  get: () => {
+    try {
+      return localStorage.getItem(KEY);
+    } catch {
+      return null;
+    }
+  },
+  set: (v) => {
+    try {
+      localStorage.setItem(KEY, v);
+    } catch {}
+  },
+};
 
 /**
- * Music is on by default. Browsers only allow sound after the first tap or key
- * press, so it starts then. Turning it off is remembered on this device.
+ * Music is on by default and starts on the first tap anywhere (phones block
+ * sound before that). The Music button turns it off and on; off is remembered.
  */
 export default function Music() {
   const [on, setOn] = useState(true);
-  const ctxRef = useRef<AudioContext | null>(null);
-  const playerRef = useRef<Player | null>(null);
+  const ctl = useRef<MusicController | null>(null);
 
   useEffect(() => {
-    let off = false;
-    try {
-      off = localStorage.getItem(KEY) === "off";
-    } catch {}
-    const sync = window.setTimeout(() => setOn(!off), 0);
-    if (off) return () => window.clearTimeout(sync);
+    const m = new MusicController(createSound(), store);
+    ctl.current = m;
+    const sync = window.setTimeout(() => setOn(m.on), 0);
 
-    const firstGesture = (e: Event) => {
-      // the toggle button handles its own taps
+    const onGesture = (e: Event) => {
+      // taps on the Music button are handled only by the button
       if ((e.target as Element | null)?.closest?.("[data-music-toggle]")) return;
       remove();
-      if (playerRef.current) return;
-      try {
-        if (localStorage.getItem(KEY) === "off") return;
-      } catch {}
-      playerRef.current = startPlayer(ctxRef.current);
-      ctxRef.current = playerRef.current.ctx;
+      m.pageGesture();
     };
-    const events = ["pointerdown", "keydown", "touchend"] as const;
-    const remove = () => events.forEach((ev) => window.removeEventListener(ev, firstGesture, true));
-    events.forEach((ev) => window.addEventListener(ev, firstGesture, true));
+    // click and keydown count as a real user action for audio on phones
+    const events = ["click", "keydown"] as const;
+    const remove = () => events.forEach((ev) => window.removeEventListener(ev, onGesture, true));
+    events.forEach((ev) => window.addEventListener(ev, onGesture, true));
+
     return () => {
       window.clearTimeout(sync);
       remove();
+      m.dispose();
+      ctl.current = null;
     };
   }, []);
-
-  useEffect(
-    () => () => {
-      if (playerRef.current) stopPlayer(playerRef.current);
-      playerRef.current = null;
-    },
-    [],
-  );
-
-  const toggle = () => {
-    const next = !on;
-    setOn(next);
-    try {
-      localStorage.setItem(KEY, next ? "on" : "off");
-    } catch {}
-    if (next) {
-      if (!playerRef.current) {
-        playerRef.current = startPlayer(ctxRef.current);
-        ctxRef.current = playerRef.current.ctx;
-      }
-    } else if (playerRef.current) {
-      stopPlayer(playerRef.current);
-      playerRef.current = null;
-    }
-  };
 
   return (
     <button
       type="button"
       data-music-toggle
-      onClick={toggle}
+      onClick={(e) => {
+        e.stopPropagation();
+        const m = ctl.current;
+        if (m) setOn(m.toggle());
+      }}
       className="btn btn-ghost music-toggle !px-3 !py-2 text-sm"
       aria-pressed={on}
       aria-label={on ? "Turn music off" : "Turn music on"}
