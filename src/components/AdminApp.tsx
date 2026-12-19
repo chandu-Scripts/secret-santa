@@ -167,6 +167,11 @@ export default function AdminApp() {
       <div className="flex min-h-[80dvh] flex-col items-center justify-center gap-3">
         <div className="float text-5xl">🎁</div>
         {msg && <p className="text-sm text-[var(--festive-2)]">{msg.text}</p>}
+        {msg && (
+          <button type="button" className="btn btn-primary" onClick={load}>
+            Try again
+          </button>
+        )}
       </div>
     );
   }

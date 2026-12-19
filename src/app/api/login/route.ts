@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { DEVICE_COOKIE, MEMBER_COOKIE, clientIp, deviceId, errorResponse, json, rateLimited, readJson, sameOrigin, setSessionCookie, str } from "@/lib/http";
+import { COOKIE_DAYS, DEVICE_COOKIE, MEMBER_COOKIE, clientIp, deviceId, errorResponse, json, rateLimited, readJson, sameOrigin, setSessionCookie, str } from "@/lib/http";
 import { rpc } from "@/lib/supabase";
 
 export async function POST(req: NextRequest) {
@@ -18,8 +18,8 @@ export async function POST(req: NextRequest) {
     const status = r.error === "too_many_attempts" ? 429 : r.error === "code_in_use" ? 409 : 400;
     const res = !r.ok || !r.token ? json({ error: r.error ?? "bad_code" }, status) : json({ ok: true, name: r.name });
     // the phone keeps its id after logout, so the same code works here again
-    if (device.isNew) setSessionCookie(res, DEVICE_COOKIE, device.id, 400);
-    if (r.ok && r.token) setSessionCookie(res, MEMBER_COOKIE, r.token, 180);
+    if (device.isNew) setSessionCookie(res, DEVICE_COOKIE, device.id, COOKIE_DAYS);
+    if (r.ok && r.token) setSessionCookie(res, MEMBER_COOKIE, r.token, COOKIE_DAYS);
     return res;
   } catch (e) {
     return errorResponse(e);

@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { ADMIN_COOKIE, errorResponse, json, rateLimited, readJson, sameOrigin, setSessionCookie, str } from "@/lib/http";
+import { ADMIN_COOKIE, COOKIE_DAYS, errorResponse, json, rateLimited, readJson, sameOrigin, setSessionCookie, str } from "@/lib/http";
 import { rpc } from "@/lib/supabase";
 
 export async function POST(req: NextRequest) {
@@ -13,7 +13,7 @@ export async function POST(req: NextRequest) {
   try {
     const r = await rpc<{ token: string }>("ss_admin_setup", { p_name: name, p_pin: pin });
     const res = json({ ok: true });
-    setSessionCookie(res, ADMIN_COOKIE, r.token, 30);
+    setSessionCookie(res, ADMIN_COOKIE, r.token, COOKIE_DAYS);
     return res;
   } catch (e) {
     return errorResponse(e);
