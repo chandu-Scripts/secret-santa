@@ -84,6 +84,9 @@ function Login({ info, onLogin }: { info: PublicInfo | null; onLogin: () => void
           {busy ? "Checking..." : "Let me in 🎄"}
         </button>
         {err && <p className="text-center text-sm text-[var(--festive-2)]">{err}</p>}
+        <p className="text-center text-xs text-[var(--muted)]">
+          Your code works in one browser only. Open this page in the same app every time.
+        </p>
       </form>
       {info && !info.admin_ready && (
         <p className="text-center text-sm text-[var(--muted)]">
