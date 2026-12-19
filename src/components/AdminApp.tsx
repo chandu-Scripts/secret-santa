@@ -178,7 +178,7 @@ export default function AdminApp() {
   const anySpun = spun > 0;
 
   const waText = (m: Member) =>
-    `🎅 Hi ${m.name}! You're in our Secret Santa (${state.group_name}).\n\nOpen ${origin} and enter your code: *${m.code}*\n\nSpin to find out who you're gifting. Keep it secret! 🤫🎁`;
+    `🎅 Hi ${m.name}! You're in our Secret Santa (${state.group_name}).\n\nOpen ${origin} and enter your code: *${m.code}*\n\nYour code works in one browser only, so open the link in the same app every time. Want it on your home screen? Add it first, then enter the code there.\n\nSpin to find out who you're gifting. Keep it secret! 🤫🎁`;
 
   const openMyPage = async () => {
     if (!me) return;

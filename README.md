@@ -23,6 +23,10 @@ Next.js (App Router) + TypeScript + Tailwind on Vercel, Supabase Postgres for da
   music (off by default). Three themes the admin can switch: **Evergreen Gold** (default),
   **Midnight Frost** and **Candy Cane**.
 - **PWA**: manifest, icons and service worker, so "Add to Home Screen" opens it full screen.
+  Each code is tied to the first browser that uses it (a cookie), and on iPhone the home screen
+  app keeps its own cookies apart from Safari. So members should add it to the home screen first
+  and enter their code there. Otherwise they see "already opened in another browser" and the admin
+  must tap **Reset phone** for them.
 
 ## How the data is protected
 
