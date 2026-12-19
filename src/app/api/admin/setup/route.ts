@@ -13,7 +13,7 @@ export async function POST(req: NextRequest) {
   try {
     const r = await rpc<{ token: string }>("ss_admin_setup", { p_name: name, p_pin: pin });
     const res = json({ ok: true });
-    setSessionCookie(res, ADMIN_COOKIE, r.token, 7);
+    setSessionCookie(res, ADMIN_COOKIE, r.token, 30);
     return res;
   } catch (e) {
     return errorResponse(e);

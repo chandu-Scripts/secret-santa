@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { DEVICE_COOKIE, MEMBER_COOKIE, deviceId, errorResponse, json, rateLimited, readJson, sameOrigin, setSessionCookie, str } from "@/lib/http";
+import { DEVICE_COOKIE, MEMBER_COOKIE, clientIp, deviceId, errorResponse, json, rateLimited, readJson, sameOrigin, setSessionCookie, str } from "@/lib/http";
 import { rpc } from "@/lib/supabase";
 
 export async function POST(req: NextRequest) {
@@ -13,6 +13,7 @@ export async function POST(req: NextRequest) {
     const r = await rpc<{ ok: boolean; token?: string; name?: string; error?: string }>("ss_member_login", {
       p_code: code,
       p_device: device.id,
+      p_ip: clientIp(req) || null,
     });
     const status = r.error === "too_many_attempts" ? 429 : r.error === "code_in_use" ? 409 : 400;
     const res = !r.ok || !r.token ? json({ error: r.error ?? "bad_code" }, status) : json({ ok: true, name: r.name });

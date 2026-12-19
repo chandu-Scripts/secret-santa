@@ -50,11 +50,16 @@ export function clearCookie(res: NextResponse, name: string) {
   res.cookies.set(name, "", { httpOnly: true, path: "/", maxAge: 0, sameSite: "lax" });
 }
 
+/** The caller's IP as Vercel reports it (first x-forwarded-for entry). */
+export function clientIp(req: NextRequest): string {
+  return (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim().slice(0, 64);
+}
+
 // Best-effort per-IP limiter. The database also limits failed attempts globally,
 // so guessing codes stays slow even across many server instances.
 const buckets = new Map<string, { count: number; reset: number }>();
 export function rateLimited(req: NextRequest, key: string, max: number, windowMs: number): boolean {
-  const ip = (req.headers.get("x-forwarded-for") ?? "local").split(",")[0].trim();
+  const ip = clientIp(req) || "local";
   const id = `${key}:${ip}`;
   const now = Date.now();
   const b = buckets.get(id);

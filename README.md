@@ -31,7 +31,9 @@ Next.js (App Router) + TypeScript + Tailwind on Vercel, Supabase Postgres for da
 - The app only calls Postgres functions named `ss_*` (SECURITY DEFINER). Each one checks a session
   token, the member code or the admin PIN (stored as a bcrypt hash).
 - So the app needs only the **publishable key**, never the service role key.
-- Code guessing is slowed twice: a per-IP limit on the login route and a database-wide limit on failed attempts.
+- Code guessing is slowed twice: a per-IP limit on the login route, and in the database a per-IP limit
+  (30 wrong codes or 10 wrong PINs per 15 minutes or less) plus a much higher shared limit. A stranger
+  can no longer lock everyone out, and a phone already linked to its code always gets back in.
 - Note: anyone with access to the Supabase dashboard can still open the tables, so the organiser
   should not browse `santa.members` if they want to stay surprised.
 
