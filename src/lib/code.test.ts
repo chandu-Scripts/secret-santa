@@ -29,6 +29,12 @@ describe("extractCode", () => {
     expect(extractCode(invite)).toBe("K7QH2M");
   });
 
+  it("finds the code in the newer invite text too", () => {
+    const invite =
+      "🎅 Hi Asha! You're in our Secret Santa (Office 2026).\n\nOpen https://example.app and enter your code: K7QH2M\n\nYour code works in one browser only, so open the link in the same app every time. Want it on your home screen? Add it first, then enter the code there.";
+    expect(extractCode(invite)).toBe("K7QH2M");
+  });
+
   it("returns an empty string for nothing useful", () => {
     expect(extractCode("")).toBe("");
     expect(extractCode("   **  ")).toBe("");
