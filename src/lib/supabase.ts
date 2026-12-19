@@ -20,6 +20,7 @@ function config() {
 }
 
 const AUTH_ERRORS = new Set(["not_logged_in", "not_admin"]);
+const TIMEOUT_MS = 8000;
 
 export async function rpc<T = unknown>(fn: string, args: Record<string, unknown> = {}): Promise<T> {
   const { url, key } = config();
@@ -34,17 +35,26 @@ export async function rpc<T = unknown>(fn: string, args: Record<string, unknown>
       },
       body: JSON.stringify(args),
       cache: "no-store",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
     });
   } catch {
     throw new RpcError("database_unreachable", 503);
   }
-  const text = await res.text();
-  const data = text ? JSON.parse(text) : null;
+  let data: unknown = null;
+  try {
+    const text = await res.text();
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    // An HTML error page (for example while the Supabase project is paused or waking up).
+    throw new RpcError(res.ok ? "database_error" : "database_unreachable", res.ok ? 500 : 503);
+  }
   if (!res.ok) {
-    const message: string = (data && typeof data.message === "string" && data.message) || "database_error";
-    if (AUTH_ERRORS.has(message)) throw new RpcError(message, 401);
-    if (data?.code === "P0001") throw new RpcError(message, 400);
+    const body = (data ?? {}) as { message?: unknown; code?: unknown };
+    const message = typeof body.message === "string" && body.message ? body.message : "database_error";
+    if (body.code === "P0001" && AUTH_ERRORS.has(message)) throw new RpcError(message, 401);
+    if (body.code === "P0001") throw new RpcError(message, 400);
     console.error("rpc error", fn, res.status, data);
+    if (res.status >= 500) throw new RpcError("database_unreachable", 503);
     throw new RpcError("database_error", 500);
   }
   return data as T;

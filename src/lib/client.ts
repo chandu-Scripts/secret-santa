@@ -38,7 +38,10 @@ const MESSAGES: Record<string, string> = {
   slow_down: "Slow down a little, try again in a bit.",
   already_setup: "The admin is already set up. Log in with the PIN.",
   server_not_configured: "The server isn't configured yet (missing Supabase settings).",
-  database_unreachable: "Can't reach the database right now. Try again in a minute.",
+  database_unreachable: "Can't reach the server right now. You're still signed in, so just try again in a minute.",
+  database_error: "Something went wrong on the server. You're still signed in, so just try again.",
+  server_error: "Something went wrong on the server. You're still signed in, so just try again.",
+  offline: "No internet connection. You're still signed in; this page will try again by itself.",
   bad_date: "That date doesn't look right.",
   code_in_use:
     "This code was already opened in another browser or app (for example WhatsApp, Safari, Chrome or the home screen icon) or on another phone. Open the link where you first entered your code, or ask the organiser to tap Reset phone for you.",

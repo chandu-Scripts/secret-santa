@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { DrawError, drawPairs, type Exclusion } from "@/lib/draw";
-import { ADMIN_COOKIE, clearCookie, errorResponse, json, readJson, sameOrigin, str } from "@/lib/http";
+import { ADMIN_COOKIE, COOKIE_DAYS, clearCookie, errorResponse, json, readJson, sameOrigin, setSessionCookie, str } from "@/lib/http";
 import { RpcError, rpc } from "@/lib/supabase";
 
 type AdminState = {
@@ -27,7 +27,9 @@ export async function GET(req: NextRequest) {
   try {
     const state = await rpc<AdminState>("ss_admin_state", { p_token: token });
     const reveal = state.status === "revealed" ? await rpc("ss_admin_reveal_list", { p_token: token }) : null;
-    return json({ ...state, reveal });
+    const res = json({ ...state, reveal });
+    setSessionCookie(res, ADMIN_COOKIE, token, COOKIE_DAYS); // stay signed in until Log out
+    return res;
   } catch (e) {
     if (e instanceof RpcError && e.status === 401) return unauthorized();
     return errorResponse(e);

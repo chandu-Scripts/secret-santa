@@ -133,6 +133,7 @@ export default function PlayerApp() {
   const [localSpin, setLocalSpin] = useState<LocalSpin | null>(null);
   const [revealed, setRevealed] = useState(false);
   const [err, setErr] = useState("");
+  const [netErr, setNetErr] = useState("");
   const meRef = useRef<string | null>(null);
 
   // Forget everything about the previous person (spin, reveal, errors).
@@ -145,6 +146,7 @@ export default function PlayerApp() {
 
   const load = useCallback(async () => {
     const r = await api<MemberState>("/api/me");
+    if (r.ok || r.status === 401) setNetErr("");
     if (r.status === 401) {
       resetMember();
       setLoggedOut(true);
@@ -161,7 +163,9 @@ export default function PlayerApp() {
       setState(r.data);
       applyTheme(r.data.theme);
     } else {
-      setErr(friendly(r.data.error));
+      // Network trouble or a server problem is never a log out: keep whatever
+      // is on screen (or show the retry card) and try again later.
+      setNetErr(friendly(r.data.error));
     }
     setLoading(false);
   }, [resetMember]);
@@ -172,9 +176,17 @@ export default function PlayerApp() {
     const id = window.setInterval(() => {
       if (document.visibilityState === "visible") load();
     }, 30_000);
+    // come back to the page or get the network back: refresh straight away
+    const again = () => {
+      if (document.visibilityState === "visible") load();
+    };
+    window.addEventListener("online", again);
+    document.addEventListener("visibilitychange", again);
     return () => {
       window.clearTimeout(first);
       window.clearInterval(id);
+      window.removeEventListener("online", again);
+      document.removeEventListener("visibilitychange", again);
     };
   }, [load]);
 
@@ -206,6 +218,22 @@ export default function PlayerApp() {
         <div className="float text-5xl" aria-label="Loading">
           🎁
         </div>
+      </div>
+    );
+  }
+
+  if (!loggedOut && !state) {
+    // Not logged out, just could not reach the server yet.
+    return (
+      <div className="mx-auto flex min-h-[80dvh] max-w-md flex-col items-center justify-center gap-4 text-center">
+        <div className="float text-5xl" aria-hidden>
+          📡
+        </div>
+        <p className="font-display text-2xl">Can&apos;t connect right now</p>
+        <p className="text-sm text-[var(--muted)]">{netErr || friendly("offline")}</p>
+        <button type="button" className="btn btn-primary" onClick={load}>
+          Try again
+        </button>
       </div>
     );
   }
@@ -270,6 +298,7 @@ export default function PlayerApp() {
 
       {showGift && <GiftCard name={state.giftee!} budget={state.budget} />}
 
+      {netErr && <p className="text-center text-sm text-[var(--muted)]">{netErr}</p>}
       {err && <p className="text-center text-sm text-[var(--festive-2)]">{err}</p>}
 
       {state.status === "drawn" && state.reveal_at && (

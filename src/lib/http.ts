@@ -4,6 +4,11 @@ import { RpcError } from "./supabase";
 export const MEMBER_COOKIE = "ss_member";
 export const ADMIN_COOKIE = "ss_admin";
 export const DEVICE_COOKIE = "ss_device";
+/**
+ * People stay signed in until they press Log out. Browsers keep a cookie for
+ * at most 400 days, so every visit renews it for another 400 days.
+ */
+export const COOKIE_DAYS = 400;
 
 /** This phone's random id (kept in an httpOnly cookie, never shown). */
 export function deviceId(req: NextRequest): { id: string; isNew: boolean } {
