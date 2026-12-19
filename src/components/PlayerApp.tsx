@@ -5,6 +5,7 @@ import Link from "next/link";
 import confetti from "canvas-confetti";
 import { api, applyTheme, friendly } from "@/lib/client";
 import { reelResult, showGiftCard, type LocalSpin } from "@/lib/player";
+import { extractCode } from "@/lib/code";
 import SlotReel from "./SlotReel";
 import Countdown from "./Countdown";
 import Messages from "./Messages";
@@ -73,10 +74,10 @@ function Login({ info, onLogin }: { info: PublicInfo | null; onLogin: () => void
           inputMode="text"
           autoCapitalize="characters"
           autoComplete="one-time-code"
+          autoCorrect="off"
           spellCheck={false}
-          maxLength={6}
           value={code}
-          onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
+          onChange={(e) => setCode(extractCode(e.target.value))}
           placeholder="••••••"
           aria-label="Your code"
         />
